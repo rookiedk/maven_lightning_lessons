@@ -1,0 +1,773 @@
+openapi: 3.1.0
+
+info:
+  title: Maven Lightning Lessons API
+  summary: Public API for discovering free Lightning Lessons on Maven.com
+  description: |
+    The Maven Lightning Lessons API provides public, unauthenticated access to Lightning Lesson
+    and Instructor data on [Maven.com](https://maven.com).
+
+    It is designed for learners, Product Managers, and developers who want to automate discovery,
+    build personal trackers, or integrate Maven data into LLM workflows via Model Context Protocol (MCP).
+
+    **All endpoints are publicly accessible without authentication.**
+
+    ### Polling for new lessons
+    Use the `added_since` query parameter on `GET /lessons` to poll for newly published lessons
+    since your last check. This is the recommended alternative to Maven's email notifications.
+
+    ### Identifiers
+    Lightning Lesson and Instructor resources use human-readable **slug IDs**, not UUIDs,
+    consistent with Maven platform conventions.
+
+    ### Dates
+    All datetimes use ISO 8601 format as defined in [RFC 3339](https://datatracker.ietf.org/doc/html/rfc3339).
+  version: "1.0"
+  contact:
+    url: https://maven.com
+
+servers:
+  - url: https://maven.com
+    description: Maven production
+  - url: https://3229505658ea4439ae46e3839f30c212-oas.api.mockbin.io
+    description: Mockbin mock server for testing
+  - url: https://3229505658ea4439ae46e3839f30c212-oas.api.mockbin.io/lessons
+    description: Mockbin mock server for testing
+
+tags:
+  - name: Lessons
+    description: Lightning Lesson discovery and detail
+  - name: Instructors
+    description: Instructor discovery and detail
+
+paths:
+
+  /lessons:
+    get:
+      operationId: listLessons
+      summary: List and search Lightning Lessons
+      description: |
+        Returns a paginated list of Lightning Lessons. Supports full-text search and filtering
+        by format, category, instructor, scheduled date range, and lesson creation date.
+        All filters are optional and can be combined freely.
+      tags:
+        - Lessons
+      parameters:
+        - name: q
+          in: query
+          description: Full-text search on lesson title.
+          schema:
+            type: string
+          example: "Agentic AI"
+        - name: format
+          in: query
+          description: Filter by lesson format.
+          schema:
+            $ref: '#/components/schemas/LessonFormat'
+        - name: category
+          in: query
+          description: Filter by category.
+          schema:
+            $ref: '#/components/schemas/LessonCategory'
+        - name: instructor_id
+          in: query
+          description: Filter by Instructor slug ID. Returns only lessons taught by this Instructor.
+          schema:
+            type: string
+          example: "hamelhusain"
+        - name: scheduled_after
+          in: query
+          description: |
+            Return Live lessons with a scheduled date on or after this datetime (ISO 8601).
+            Ignored when combined with `format=watch`.
+          schema:
+            type: string
+            format: date-time
+          example: "2026-06-01T00:00:00Z"
+        - name: scheduled_before
+          in: query
+          description: |
+            Return Live lessons with a scheduled date on or before this datetime (ISO 8601).
+            Ignored when combined with `format=watch`.
+          schema:
+            type: string
+            format: date-time
+          example: "2026-06-30T23:59:59Z"
+        - name: added_since
+          in: query
+          description: |
+            Return only lessons added to the platform on or after this datetime (ISO 8601).
+            Use for polling to detect newly published lessons without relying on email notifications.
+            Combine with other filters (e.g. `format=live`) for targeted alerts.
+          schema:
+            type: string
+            format: date-time
+          example: "2026-05-24T00:00:00Z"
+        - name: offset
+          in: query
+          description: Number of records to skip. Use with `limit` for pagination.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          example: 0
+        - name: limit
+          in: query
+          description: Maximum number of records to return per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+      responses:
+        "200":
+          description: A paginated list of Lightning Lessons matching the query.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonCollection'
+              example:
+                data:
+                  - id: "mastering-claude-cowork"
+                    title: "Mastering Claude Cowork: Become an AI-Native Professional"
+                    duration: 60
+                    format: "watch"
+                    scheduledDate: null
+                    categories: ["ai"]
+                    landingPageUrl: "https://maven.com/free-lessons/mastering-claude-cowork"
+                    instructors:
+                      - id: "aishwaryasrinivasan"
+                        name: "Aishwarya Srinivasan"
+                      - id: "arvindnarayan"
+                        name: "Arvind Narayan"
+                    addedAt: "2026-05-01T09:00:00Z"
+                  - id: "making-ai-agents-secure"
+                    title: "Making AI Agents Secure"
+                    duration: 90
+                    format: "watch"
+                    scheduledDate: null
+                    categories: ["ai", "engineering"]
+                    landingPageUrl: "https://maven.com/free-lessons/making-ai-agents-secure"
+                    instructors:
+                      - id: "aishwaryasrinivasan"
+                        name: "Aishwarya Srinivasan"
+                      - id: "harshjha"
+                        name: "Harsh Jha"
+                    addedAt: "2026-05-08T09:00:00Z"
+                  - id: "claude-code-multi-agents"
+                    title: "Claude Code: A Practitioner's Guide to Building Multi-Agents"
+                    duration: 60
+                    format: "watch"
+                    scheduledDate: null
+                    categories: ["ai", "engineering"]
+                    landingPageUrl: "https://maven.com/free-lessons/claude-code-multi-agents"
+                    instructors:
+                      - id: "hamzafarooq"
+                        name: "Hamza Farooq"
+                      - id: "aishwaryaashok"
+                        name: "Aishwarya Ashok"
+                    addedAt: "2026-05-12T09:00:00Z"
+                  - id: "ai-agent-stack-2026"
+                    title: "The AI Agent Stack in 2026"
+                    duration: 45
+                    format: "live"
+                    scheduledDate: "2026-05-31T20:00:00Z"
+                    categories: ["ai", "engineering"]
+                    landingPageUrl: "https://maven.com/free-lessons/ai-agent-stack-2026"
+                    instructors:
+                      - id: "aishwaryareganti"
+                        name: "Aishwarya Naresh Reganti"
+                      - id: "kiritibadam"
+                        name: "Kiriti Badam"
+                    addedAt: "2026-05-18T09:00:00Z"
+                  - id: "build-autonomous-business-ai"
+                    title: "Build an Autonomous Business with AI"
+                    duration: 60
+                    format: "live"
+                    scheduledDate: "2026-06-03T17:00:00Z"
+                    categories: ["ai", "founders"]
+                    landingPageUrl: "https://maven.com/free-lessons/build-autonomous-business-ai"
+                    instructors:
+                      - id: "krishraja"
+                        name: "Krish Raja"
+                    addedAt: "2026-05-20T09:00:00Z"
+                  - id: "designing-complex-uis-with-ai"
+                    title: "Designing Complex UIs With AI (Without Making It Worse)"
+                    duration: 90
+                    format: "watch"
+                    scheduledDate: null
+                    categories: ["design"]
+                    landingPageUrl: "https://maven.com/free-lessons/designing-complex-uis-with-ai"
+                    instructors:
+                      - id: "vitalyfriedman"
+                        name: "Vitaly Friedman"
+                    addedAt: "2026-05-22T09:00:00Z"
+                pagination:
+                  total: 142
+                  offset: 0
+                  limit: 20
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
+        "500":
+          $ref: '#/components/responses/InternalServerError'
+
+  /lessons/{id}:
+    get:
+      operationId: getLesson
+      summary: Get a specific Lightning Lesson by ID
+      description: Returns full metadata for a single Lightning Lesson identified by its slug ID.
+      tags:
+        - Lessons
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The Lightning Lesson slug ID.
+          schema:
+            type: string
+          example: "mastering-claude-cowork"
+      responses:
+        "200":
+          description: The requested Lightning Lesson.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightningLesson'
+              example:
+                id: "mastering-claude-cowork"
+                title: "Mastering Claude Cowork: Become an AI-Native Professional"
+                duration: 60
+                format: "watch"
+                scheduledDate: null
+                categories: ["ai"]
+                landingPageUrl: "https://maven.com/free-lessons/mastering-claude-cowork"
+                instructors:
+                  - id: "aishwaryasrinivasan"
+                    name: "Aishwarya Srinivasan"
+                addedAt: "2026-05-01T09:00:00Z"
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
+        "500":
+          $ref: '#/components/responses/InternalServerError'
+
+  /instructors:
+    get:
+      operationId: listInstructors
+      summary: List and search Instructors
+      description: |
+        Returns a paginated list of Instructors. Use `q` to search by name and identify
+        trusted experts. The Instructor `id` returned here can be used as the `instructor_id`
+        filter on `GET /lessons`.
+      tags:
+        - Instructors
+      parameters:
+        - name: q
+          in: query
+          description: Full-text search on instructor name.
+          schema:
+            type: string
+          example: "Hamel"
+        - name: offset
+          in: query
+          description: Number of records to skip. Use with `limit` for pagination.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          example: 0
+        - name: limit
+          in: query
+          description: Maximum number of records to return per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+      responses:
+        "200":
+          description: A paginated list of Instructors matching the query.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorCollection'
+              example:
+                data:
+                  - id: "hamelhusain"
+                    name: "Hamel Husain"
+                    bio: "ML engineer | Ex-Airbnb, GitHub | AI Evals co-instructor"
+                  - id: "hamzafarooq"
+                    name: "Hamza Farooq"
+                    bio: "Founder | Ex-Google | UCLA Professor"
+                  - id: "marilynika"
+                    name: "Dr. Marily Nika"
+                    bio: "AI Product Lead at Google, ex-Meta, PhD in ML"
+                  - id: "vitalyfriedman"
+                    name: "Vitaly Friedman"
+                    bio: "UX/UI design expert, author & educator"
+                  - id: "aishwaryasrinivasan"
+                    name: "Aishwarya Srinivasan"
+                    bio: "AI/ML advocate | IBM | LinkedIn Top Voice"
+                pagination:
+                  total: 38
+                  offset: 0
+                  limit: 20
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
+        "500":
+          $ref: '#/components/responses/InternalServerError'
+
+  /instructors/{id}:
+    get:
+      operationId: getInstructor
+      summary: Get a specific Instructor by ID
+      description: Returns the full profile of a single Instructor identified by their slug ID.
+      tags:
+        - Instructors
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The Instructor slug ID.
+          schema:
+            type: string
+          example: "hamelhusain"
+      responses:
+        "200":
+          description: The requested Instructor.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instructor'
+              example:
+                id: "hamelhusain"
+                name: "Hamel Husain"
+                bio: "ML engineer | Ex-Airbnb, GitHub | AI Evals co-instructor"
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
+        "500":
+          $ref: '#/components/responses/InternalServerError'
+
+  /instructors/{id}/lessons:
+    get:
+      operationId: listInstructorLessons
+      summary: List all Lightning Lessons by a specific Instructor
+      description: |
+        Returns a paginated list of Lightning Lessons taught by the specified Instructor.
+        Supports the same format, category, and date filters as `GET /lessons`.
+      tags:
+        - Instructors
+        - Lessons
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The Instructor slug ID.
+          schema:
+            type: string
+          example: "hamelhusain"
+        - name: format
+          in: query
+          description: Filter by lesson format.
+          schema:
+            $ref: '#/components/schemas/LessonFormat'
+        - name: category
+          in: query
+          description: Filter by category.
+          schema:
+            $ref: '#/components/schemas/LessonCategory'
+        - name: scheduled_after
+          in: query
+          description: Return Live lessons starting on or after this datetime (ISO 8601).
+          schema:
+            type: string
+            format: date-time
+          example: "2026-06-01T00:00:00Z"
+        - name: scheduled_before
+          in: query
+          description: Return Live lessons starting on or before this datetime (ISO 8601).
+          schema:
+            type: string
+            format: date-time
+          example: "2026-06-30T23:59:59Z"
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: A paginated list of Lightning Lessons taught by the Instructor.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonCollection'
+              example:
+                data:
+                  - id: "claude-code-multi-agents"
+                    title: "Claude Code: A Practitioner's Guide to Building Multi-Agents"
+                    duration: 60
+                    format: "watch"
+                    scheduledDate: null
+                    categories: ["ai", "engineering"]
+                    landingPageUrl: "https://maven.com/free-lessons/claude-code-multi-agents"
+                    instructors:
+                      - id: "hamzafarooq"
+                        name: "Hamza Farooq"
+                      - id: "aishwaryaashok"
+                        name: "Aishwarya Ashok"
+                    addedAt: "2026-05-12T09:00:00Z"
+                  - id: "frontier-agentic-engineering"
+                    title: "Frontier Agentic Engineering: Your Company's AI OS & Moat"
+                    duration: 30
+                    format: "live"
+                    scheduledDate: "2026-05-27T17:00:00Z"
+                    categories: ["ai", "engineering"]
+                    landingPageUrl: "https://maven.com/free-lessons/frontier-agentic-engineering"
+                    instructors:
+                      - id: "hamzafarooq"
+                        name: "Hamza Farooq"
+                    addedAt: "2026-05-15T09:00:00Z"
+                pagination:
+                  total: 2
+                  offset: 0
+                  limit: 20
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
+        "500":
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+
+  schemas:
+
+    LessonFormat:
+      type: string
+      enum:
+        - watch
+        - live
+      description: |
+        - `watch`: Recorded session available on demand.
+        - `live`: Scheduled upcoming session with a fixed start time.
+
+    LessonCategory:
+      type: string
+      enum:
+        - ai
+        - product
+        - engineering
+        - design
+        - marketing
+        - leadership
+        - founders
+        - more
+
+    InstructorSummary:
+      type: object
+      description: Condensed Instructor representation embedded within a lesson response.
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          description: The Instructor slug ID.
+          example: "hamelhusain"
+        name:
+          type: string
+          description: Full name of the Instructor.
+          example: "Hamel Husain"
+
+    LightningLesson:
+      type: object
+      required:
+        - id
+        - title
+        - duration
+        - format
+        - categories
+        - landingPageUrl
+        - instructors
+        - addedAt
+      properties:
+        id:
+          type: string
+          description: Human-readable slug ID uniquely identifying the lesson. Not a UUID.
+          example: "mastering-claude-cowork"
+        title:
+          type: string
+          description: Full title of the Lightning Lesson.
+          example: "Mastering Claude Cowork: Become an AI-Native Professional"
+        duration:
+          type: integer
+          minimum: 1
+          description: Duration of the lesson in minutes.
+          example: 60
+        format:
+          $ref: '#/components/schemas/LessonFormat'
+        scheduledDate:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: |
+            Scheduled start datetime in ISO 8601 format.
+            Present only when `format` is `live`; `null` for `watch` lessons.
+          example: "2026-06-03T17:00:00Z"
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonCategory'
+          minItems: 1
+          description: One or more categories the lesson belongs to.
+          example: ["ai", "engineering"]
+        landingPageUrl:
+          type: string
+          format: uri
+          description: URL of the lesson landing page on Maven.com.
+          example: "https://maven.com/free-lessons/mastering-claude-cowork"
+        instructors:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstructorSummary'
+          minItems: 1
+          description: One or more Instructors presenting the lesson.
+        addedAt:
+          type: string
+          format: date-time
+          description: |
+            Datetime the lesson was published on Maven, in ISO 8601 format.
+            Use with the `added_since` query parameter to poll for newly published lessons.
+          example: "2026-05-20T09:00:00Z"
+
+    Instructor:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          description: Human-readable slug ID uniquely identifying the Instructor. Not a UUID.
+          example: "hamelhusain"
+        name:
+          type: string
+          description: Full name of the Instructor.
+          example: "Hamel Husain"
+        bio:
+          type: string
+          description: Short professional biography.
+          example: "ML engineer | Ex-Airbnb, GitHub | AI Evals co-instructor"
+
+    Pagination:
+      type: object
+      required:
+        - total
+        - offset
+        - limit
+      properties:
+        total:
+          type: integer
+          description: Total number of records matching the query across all pages.
+          example: 142
+        offset:
+          type: integer
+          description: Number of records skipped in this response.
+          example: 0
+        limit:
+          type: integer
+          description: Maximum number of records returned in this response.
+          example: 20
+
+    LessonCollection:
+      type: object
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LightningLesson'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    InstructorCollection:
+      type: object
+      required:
+        - data
+        - pagination
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Instructor'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    ProblemDetails:
+      type: object
+      description: Error response format per [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html).
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference identifying the problem type.
+          example: "https://maven.com/problems/not-found"
+        title:
+          type: string
+          description: Short, human-readable summary of the problem type.
+          example: "Not Found"
+        status:
+          type: integer
+          description: HTTP status code for this problem.
+          example: 404
+        detail:
+          type: string
+          description: Human-readable explanation specific to this occurrence of the problem.
+          example: "No Lightning Lesson found with ID 'unknown-lesson'."
+        instance:
+          type: string
+          format: uri
+          description: URI reference identifying the specific occurrence of the problem.
+          example: "/lessons/unknown-lesson"
+
+  headers:
+
+    X-RateLimit-Limit:
+      description: Maximum number of requests permitted per time window.
+      schema:
+        type: integer
+      example: 1000
+
+    X-RateLimit-Remaining:
+      description: Number of requests remaining in the current time window.
+      schema:
+        type: integer
+      example: 985
+
+    Retry-After:
+      description: Number of seconds to wait before retrying after a 429 response.
+      schema:
+        type: integer
+      example: 60
+
+  responses:
+
+    BadRequest:
+      description: A query parameter has an invalid value or format.
+      headers:
+        X-RateLimit-Limit:
+          $ref: '#/components/headers/X-RateLimit-Limit'
+        X-RateLimit-Remaining:
+          $ref: '#/components/headers/X-RateLimit-Remaining'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: "https://maven.com/problems/bad-request"
+            title: "Bad Request"
+            status: 400
+            detail: "Invalid value for parameter 'format'. Allowed values are: watch, live."
+            instance: "/lessons"
+
+    NotFound:
+      description: The requested resource does not exist.
+      headers:
+        X-RateLimit-Limit:
+          $ref: '#/components/headers/X-RateLimit-Limit'
+        X-RateLimit-Remaining:
+          $ref: '#/components/headers/X-RateLimit-Remaining'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: "https://maven.com/problems/not-found"
+            title: "Not Found"
+            status: 404
+            detail: "No Lightning Lesson found with ID 'unknown-lesson'."
+            instance: "/lessons/unknown-lesson"
+
+    TooManyRequests:
+      description: The rate limit for this client has been exceeded.
+      headers:
+        X-RateLimit-Limit:
+          $ref: '#/components/headers/X-RateLimit-Limit'
+        X-RateLimit-Remaining:
+          $ref: '#/components/headers/X-RateLimit-Remaining'
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: "https://maven.com/problems/rate-limit-exceeded"
+            title: "Too Many Requests"
+            status: 429
+            detail: "Rate limit of 1000 requests per hour exceeded. Retry after 60 seconds."
+            instance: "/lessons"
+
+    InternalServerError:
+      description: An unexpected error occurred on the server.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: "https://maven.com/problems/internal-server-error"
+            title: "Internal Server Error"
+            status: 500
+            detail: "An unexpected error occurred. Please try again later."
